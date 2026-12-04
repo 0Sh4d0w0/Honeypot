@@ -9,7 +9,7 @@ import argparse
 class HoneypotSimulator:
     """ Simulate != connections and attcaks against my honeypot """
 
-    def __init__(self, target_ip ="127.0.0.1", intensity="medium"):
+    def __init__(self, target_ip ="0.0.0.0", intensity="medium"):
         self.target_ip = target_ip
         self.intensity = intensity
         self.stop_event = threading.Event()

@@ -43,6 +43,9 @@ class Honeypot:
             }
     
         try:
+            client_socket.settimeout(120)
+            self.log_activity(port, remote_ip, b"") # Log the connection itself not just the attack
+
             if port in service_banners:
                 client_socket.send(service_banners[port].encode())
 
