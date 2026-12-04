@@ -12,6 +12,7 @@ class HoneypotSimulator:
     def __init__(self, target_ip ="127.0.0.1", intensity="medium"):
         self.target_ip = target_ip
         self.intensity = intensity
+        self.stop_event = threading.Event()
 
         self.target_ports = [21, 22, 23, 25, 80, 443, 3306, 5432]
 
@@ -109,7 +110,7 @@ class HoneypotSimulator:
                     print(f"[-] Error in brute force attempt: {e}")
 
     def run_continuous_simulation(self, duration=300):
-        print(f"\n[*] Starting continuous simulation fot {duration} seconds")
+        print(f"\n[*] Starting continuous simulation for {duration} seconds")
         print(f"[*] Intensity level: {self.intensity}")
 
         end_time = time.time() + duration
@@ -127,7 +128,23 @@ class HoneypotSimulator:
 
             # Chosing an attack pattern randomly and then executes it
                 executor.submit(random.choice(simulation_choices))
-                time.sleep(random.uniform(*self.intensity_settings[self.intensity]["delay_range"]))
+
+                try:
+                    self.stop_event.wait(random.uniform(*self.intensity_settings[self.intensity]["delay_range"]))
+                except KeyboardInterrupt:
+                    self.stop_event.set()
+
+                # Stop running attacks and drop the ones still waiting in the queue when user presses 'Enter'
+                self.stop_event.set()
+                executor.shutdown(cancel_futures=True)
+
+def wait_to_quit(stop_event):
+    """ Set the stop event when 'Enter' is pressed"""
+    try:
+        input()
+        stop_event.set()
+    except EOFError:
+        pass
 
 def main():
     parser = argparse.ArgumentParser(description="Honeypot Attack Simulator")

@@ -95,8 +95,18 @@ class Honeypot:
         finally:
             server.close()
 
+def wait_to_quit(stop_event):
+    """ Set the stop event when 'Enter' is pressed"""
+    try:
+        input()
+        stop_event.set()
+    except EOFError:
+        pass
+
 def main():
     honeypot = Honeypot()
+    
+    listeners = []
 
     # Start listening for each port in separate threads
     for port in honeypot.ports:
@@ -106,15 +116,22 @@ def main():
         )
         listener_thread.daemon = True
         listener_thread.start()
+        listeners.append(listener_thread)
 
+    threading.Thread(target=wait_to_quit, args=(honeypot.stop_event,), daemon = True).start()
+    print("[*] Press 'Enter' to stop")
 
     try:
-        # Keep main thread alive
-        while True:
-            time.sleep(1)
+        # keep main thread alive until asked to stop
+        while not honeypot.stop_event.is_set():
+            time.sleep(0.5)
     except KeyboardInterrupt:
-        print("\n[*] Shutting down honeypot ...")
-        sys.exit(0)
+        pass
+
+    print("\n[*] Shutting down honeypot ...")
+    honeypot.stop_event.set()
+    for listener_thread in listeners:
+        listener_thread.join(timeout=2)
 
 if __name__ == "__main__":
     main()
