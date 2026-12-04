@@ -16,7 +16,10 @@ class Honeypot:
         self.ports = ports or [21, 22, 80, 443]     # Default ports to monitor
         self.active_connections = {}
         self.log_file = LOG_DIR / f"honeypot_{datetime.datetime.now().strftime('%Y%m%d')}.json"
-
+        
+        self.stop_event = threading.Event()
+        self.servers = []
+    
     def log_activity(self, port, remote_ip, data):
         """ Log sus activity with timestamp and details """
         activity = {
@@ -63,26 +66,34 @@ class Honeypot:
         """ Start a listener on a specified port """
         try:
             server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             server.bind((self.bind_ip, port))
             server.listen(5)
+            server.settimeout(1.0)
+
+            self.servers.append(server)
 
             print(f"[*] Listening on {self.bind_ip}:{port}")
 
-            while True:
-                client, addr = server.accept()
+            while not self.stop_event.is_set():
+                try:
+                    client, addr = server.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+
                 print(f"[*] Accepted connection from {addr[0]}:{addr[1]}")
-
-                # Handle connection in separate thread
-                client_handler = threading.Thread(
-                    target=self.handle_connection,
-                    args=(client, addr[0], port)
-                )
-
-                client_handler.start()
+                threading.Thread(
+                        target = self.handle_connection,
+                        args=(client, addr[0], port),
+                        daemon=True
+                ).start()
 
         except Exception as e:
             print(f"Error starting listener on port {port}: {e}")
-
+        finally:
+            server.close()
 
 def main():
     honeypot = Honeypot()
