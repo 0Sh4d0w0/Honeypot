@@ -8,7 +8,7 @@ from pathlib import Path
 
 # Logging dir
 LOG_DIR = Path("./data/real/honeypot_logs")
-LOG_DIR.mkdir(exist_ok=True)
+LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 class Honeypot:
     def __init__(self, bind_ip="0.0.0.0", ports=None):
